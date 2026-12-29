@@ -8,7 +8,12 @@ VALHALLA_IMAGE=${VALHALLA_IMAGE:-ghcr.io/valhalla/valhalla-scripted:3.9.0}
 PBF_URL=${PBF_URL:-https://download.geofabrik.de/europe/andorra-latest.osm.pbf}
 D=test/fixtures/data
 mkdir -p "$D/expected"
-[ -f "$D/region.osm.pbf" ] || curl -fsSL "$PBF_URL" -o "$D/region.osm.pbf"
+# Geofabrik now and then refuses a connection: retry for about four minutes.
+# Downloaded under another name, so a broken download is never taken for data.
+if [ ! -f "$D/region.osm.pbf" ]; then
+  curl -fsSL --connect-timeout 20 --retry 8 --retry-all-errors "$PBF_URL" -o "$D/region.osm.pbf.part"
+  mv "$D/region.osm.pbf.part" "$D/region.osm.pbf"
+fi
 
 run() {
   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/$D":/data --entrypoint sh "$VALHALLA_IMAGE" -c "$1"
